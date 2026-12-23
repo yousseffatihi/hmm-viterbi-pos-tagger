@@ -3,3 +3,5 @@ __pycache__/
 .venv/
 # Brown corpus cache (37 MB); corpus_manager.py rebuilds it
 brown_tagged_words.npy
+# GUM texts; experiments/media_test.py downloads them
+data/

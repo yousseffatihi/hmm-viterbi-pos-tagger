@@ -178,6 +178,56 @@ def confusion_matrix(top=14):
     save(fig, "confusion_matrix.png")
 
 
+def media_test():
+    data = json.loads((RESULTS / "media_summary.json").read_text())
+    fig, (left, right) = plt.subplots(1, 2, figsize=(11, 4.6), width_ratios=[1, 1.05])
+    models = data["models"]
+    rows = [("Brown held out\n(1961, no change of period)", data["reference"]),
+            ("Trained on Brown", models["brown"]),
+            ("Trained on GUM", models["gum"]),
+            ("Trained on both\n(simplified tags)", models["both_shared"])]
+    for y, (_, row) in enumerate(rows):
+        for key, color, label in (("hmm", HMM, "HMM + Viterbi"),
+                                  ("baseline", BASELINE, "Most frequent tag")):
+            value, low, high = row[key]
+            left.plot([low, high], [y, y], color=color, lw=2, solid_capstyle="round")
+            left.scatter(value, y, s=70, color=color, ec="white", lw=1.5, zorder=3,
+                         label=label if y == 0 else None)
+        left.annotate(f"{row['hmm'][0]:.1%}", (row["hmm"][0], y), xytext=(0, 9),
+                      textcoords="offset points", ha="center")
+    left.axhline(0.5, color=AXIS, lw=1)
+    left.set(yticks=range(4), yticklabels=[r[0] for r in rows], ylim=(3.5, -0.6),
+             title="Held-out Brown, then 2020\u20132024 media")
+    left.legend(loc="upper left", bbox_to_anchor=(-0.45, -0.17), ncols=2)
+
+    genres = sorted(data["brown_on_gum_genres"].items(), key=lambda g: -g[1][0])
+    names = {"bio": "Biography", "court": "Court hearing", "letter": "Letter",
+             "voyage": "Travel guide", "whow": "How-to guide"}
+    media = ("news", "podcast", "vlog")
+    for y, (genre, (value, low, high)) in enumerate(genres):
+        color = HMM if genre in media else AXIS
+        right.plot([low, high], [y, y], color=color, lw=2, solid_capstyle="round")
+        right.scatter(value, y, s=60, color=color, ec="white", lw=1.5, zorder=3)
+    reference = data["reference"]["hmm"][0]
+    right.axvline(reference, color=MUTED, lw=1.5, ls=(0, (6, 4)), zorder=1)
+    right.annotate(f"Brown held out {reference:.1%}", (reference, len(genres) - 1),
+                   xytext=(-6, 0), textcoords="offset points", ha="right", va="center",
+                   color=MUTED, fontsize=9)
+    right.set(yticks=range(len(genres)), ylim=(len(genres) - 0.4, -0.6),
+              yticklabels=[names.get(g, g.capitalize()) for g, _ in genres],
+              title="Brown-trained HMM on all GUM text types")
+    for tick, (genre, _) in zip(right.get_yticklabels(), genres):
+        if genre in media:
+            tick.set(color=INK, fontweight="bold")
+    for ax in (left, right):
+        ax.set_xlabel("Accuracy on words, 95% interval (axis does not start at zero)")
+        ax.xaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+        ax.tick_params(axis="y", length=0)
+        ax.grid(axis="x")
+    fig.tight_layout(w_pad=3)
+    save(fig, "media_test.png")
+
+
 if __name__ == "__main__":
     FIGURES.mkdir(exist_ok=True)
     data = json.loads((RESULTS / "summary.json").read_text())
@@ -186,3 +236,4 @@ if __name__ == "__main__":
     train_effect(data)
     genre_accuracy()
     confusion_matrix()
+    media_test()
